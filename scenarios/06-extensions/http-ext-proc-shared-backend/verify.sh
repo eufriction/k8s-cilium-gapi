@@ -13,7 +13,7 @@ gateway=shared-backend-gateway
 route=shared-backend-route
 cec_name=cilium-gateway-${gateway}
 ordinary_cluster="${namespace}:shared:8080"
-grpc_cluster="grpc:${ordinary_cluster}"
+eds_key="${namespace}/shared:8080"
 
 wait_gateway "$gateway" "$gateway_ns"
 wait_route httproute "$route" "$namespace"
@@ -21,72 +21,46 @@ wait_route httproute "$route" "$namespace" ResolvedRefs
 assert_listener_status "$gateway" "$gateway_ns" http 1 HTTPRoute GRPCRoute
 
 assert_shared_backend_clusters() {
-  local cec_json
+  local cec_json result
   cec_json=$(kubectl get "cec/${cec_name}" -n "$gateway_ns" -o json 2>/dev/null) || return 1
 
-  if ! jq -e \
-    --arg ordinary "$ordinary_cluster" \
-    --arg grpc "$grpc_cluster" '
-      def envoy_clusters:
-        [
-          .spec.resources[]?
-          | .. | objects
-          | select(."@type"? == "type.googleapis.com/envoy.config.cluster.v3.Cluster")
-        ];
-      def cluster($name): [envoy_clusters[] | select(.name? == $name)];
-      def http_options($name):
-        cluster($name)[0].typedExtensionProtocolOptions?
-        ["envoy.extensions.upstreams.http.v3.HttpProtocolOptions"]?;
+  if ! result=$(jq -er --arg ordinary "$ordinary_cluster" --arg eds "$eds_key" '
+    def require(test; message): if test then . else error(message) end;
+    def resources($type):
+      .spec.resources[]? | select(."@type" == ("type.googleapis.com/" + $type));
+    def cluster($name):
+      [resources("envoy.config.cluster.v3.Cluster") | select(.name == $name)]
+      | require(length == 1; "expected exactly one cluster named \($name), found \(length)")
+      | .[0];
+    def uses_protocol($wanted; $other):
+      .typedExtensionProtocolOptions["envoy.extensions.upstreams.http.v3.HttpProtocolOptions"].explicitHttpConfig
+      | (.[$wanted] | type) == "object" and .[$other] == null;
 
-      (cluster($ordinary) | length) == 1
-      and (cluster($grpc) | length) == 1
-      and (http_options($ordinary).explicitHttpConfig.httpProtocolOptions? != null)
-      and (http_options($ordinary).explicitHttpConfig.http2ProtocolOptions? == null)
-      and (http_options($grpc).explicitHttpConfig.http2ProtocolOptions? != null)
-      and (http_options($grpc).explicitHttpConfig.httpProtocolOptions? == null)
-      and (
-        [
-          .spec.resources[]?
-          | .. | objects
-          | select(.grpcService?.envoyGrpc?.clusterName? == $grpc)
-        ]
-        | length
-      ) >= 1
-      and (
-        [
-          .spec.resources[]?
-          | .. | objects
-          | select(.route?.cluster? == $ordinary)
-        ]
-        | length
-      ) >= 1
-    ' <<<"$cec_json" >/dev/null; then
-    echo "FAIL: CEC ${cec_name} does not keep ordinary and ext_proc clusters protocol-specific" >&2
-    echo "Generated clusters:" >&2
-    jq -c '
-      [
-        .spec.resources[]?
-        | .. | objects
-        | select(."@type"? == "type.googleapis.com/envoy.config.cluster.v3.Cluster")
-        | {
-            name,
-            httpOptions: .typedExtensionProtocolOptions?
-              ["envoy.extensions.upstreams.http.v3.HttpProtocolOptions"]?
-              .explicitHttpConfig?
-          }
-      ]
-    ' <<<"$cec_json" >&2
-    echo "Generated ext_proc cluster references:" >&2
-    jq -r '
-      .spec.resources[]?
-      | .. | objects
-      | .grpcService?.envoyGrpc?.clusterName?
-      | select(. != null)
-    ' <<<"$cec_json" >&2
+    [resources("envoy.config.listener.v3.Listener")
+     | .filterChains[]?.filters[]?.typedConfig.httpFilters[]?.typedConfig
+     | select(."@type" == "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor")
+     | .grpcService.envoyGrpc.clusterName] as $refs
+    | require(($refs | length) == 1 and ($refs[0] | type) == "string" and $refs[0] != "";
+        "expected one ExternalProcessor HTTP filter with an Envoy gRPC cluster reference")
+    | $refs[0] as $processor
+    | require($processor != $ordinary; "HTTP route and ext_proc reference the same cluster \($ordinary)")
+    | require(any(resources("envoy.config.route.v3.RouteConfiguration") | .virtualHosts[]?.routes[]?;
+                  .route.cluster == $ordinary); "HTTP route does not reference \($ordinary)")
+    | cluster($ordinary) as $http_cluster
+    | cluster($processor) as $processor_cluster
+    | require($http_cluster | uses_protocol("httpProtocolOptions"; "http2ProtocolOptions");
+        "cluster \($ordinary) must use explicit HTTP/1.1")
+    | require($processor_cluster | uses_protocol("http2ProtocolOptions"; "httpProtocolOptions");
+        "cluster \($processor) must use explicit HTTP/2")
+    | require(all(($http_cluster, $processor_cluster); .type == "EDS" and .edsClusterConfig.serviceName == $eds);
+        "clusters \($ordinary) and \($processor) must both use EDS service key \($eds)")
+    | $processor
+  ' <<<"$cec_json" 2>&1); then
+    echo "FAIL: CEC ${cec_name}: ${result}" >&2
     return 1
   fi
 
-  echo "PASS: ${cec_name} separates HTTP cluster ${ordinary_cluster} from gRPC cluster ${grpc_cluster}"
+  echo "PASS: ${cec_name} separates HTTP cluster ${ordinary_cluster} from gRPC cluster ${result} (EDS: ${eds_key})"
 }
 
 retry_until 30 kubectl get "cec/${cec_name}" -n "$gateway_ns" >/dev/null

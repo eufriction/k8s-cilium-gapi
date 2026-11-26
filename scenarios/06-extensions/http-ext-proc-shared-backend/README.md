@@ -26,14 +26,14 @@ both ordinary HTTP and the ext_proc gRPC protocol.
 
 ## Verification
 
-`verify.sh` checks that the generated CEC contains:
+`verify.sh` checks one generated CEC snapshot:
 
-1. Exactly one ordinary cluster named `ext-proc-shared-backend:shared:8080`.
-2. The ordinary cluster uses `httpProtocolOptions` and not HTTP/2 options.
-3. Exactly one ext_proc cluster named `grpc:ext-proc-shared-backend:shared:8080`.
-4. The ext_proc cluster uses `http2ProtocolOptions` and not HTTP/1.1 options.
-5. The serialized ext_proc `envoyGrpc.clusterName` points to the `grpc:` cluster.
-6. The generated HTTP route points to the ordinary cluster.
+1. The HTTP route points to exactly one ordinary cluster named
+   `ext-proc-shared-backend:shared:8080`, configured for HTTP/1.1.
+2. The `ExternalProcessor` filter's `envoyGrpc.clusterName` points to exactly
+   one other cluster, configured for HTTP/2. The verifier does not assume a
+   processor cluster name prefix.
+3. Both clusters use the EDS Service key `ext-proc-shared-backend/shared:8080`.
 
 ## Prerequisites
 
