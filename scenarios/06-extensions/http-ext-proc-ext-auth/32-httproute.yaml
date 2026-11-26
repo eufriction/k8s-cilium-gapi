@@ -28,14 +28,17 @@ spec:
       backendRefs:
         - name: api
           port: 80
-    # Protected path: WAF (ext_proc) + HTTP ExternalAuth on the same rule.
-    # This exercises the TypedPerFilterConfig merge path: both filters must
-    # produce independent per-route config entries without clobbering each other.
+    # Protected path: CORS, WAF (ext_proc), and HTTP ExternalAuth on one rule.
     - matches:
         - path:
             type: PathPrefix
             value: /protected
       filters:
+        - type: CORS
+          cors:
+            allowOrigins: ["https://frontend.example.test"]
+            allowMethods: [GET]
+            allowHeaders: [X-Authz-Token]
         - type: ExtensionRef
           extensionRef:
             group: cilium.io

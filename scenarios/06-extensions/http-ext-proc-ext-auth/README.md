@@ -6,9 +6,8 @@ the `TypedPerFilterConfig` merge path in Cilium's translation layer: both
 filters must produce independent per-route config entries without clobbering
 each other.
 
-A public path serves as a baseline with no filters. A protected path carries
-both a Coraza WAF `ext_proc` filter and an HTTP `ExternalAuth` filter on the
-same rule, and the verify script confirms both are independently active.
+A public path serves as a baseline without either callout. The protected rule
+uses CORS, Coraza WAF (`ext_proc`), and HTTP `ExternalAuth` together.
 
 ## Resources
 
@@ -35,12 +34,17 @@ What `verify.sh` checks:
 6. `/protected` with `X-Authz-Token: allow` returns 200 with **both** `x-waf-result` (WAF processed) and `x-ext-authz-result` (auth allowed) - confirms coexistence.
 7. `/protected` without token returns 403 (ExternalAuth denies).
 8. `/protected` with SQL injection and valid token returns 403 (WAF blocks).
+9. A token-free CORS preflight returns an empty success response with the
+   allowed origin, method, and header. The generated filter chain places CORS
+   before both callouts. An ordinary `OPTIONS` request still returns 403.
 
 ## Prerequisites
 
 Requires a Cilium build with `CiliumEnvoyExtProcFilter` CRD and
 `gatewayAPI.enableExtensionRefFilters=true`, plus `ExternalAuth` support on
-`HTTPRoute`.
+`HTTPRoute`. The [branch validation guide](../../../docs/ext-proc-validation.md)
+also uses this fixture with ExtensionRef disabled to verify that `/protected`
+fails closed while `/public` remains usable.
 
 ## Run
 
