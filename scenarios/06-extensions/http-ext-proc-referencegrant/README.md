@@ -1,44 +1,27 @@
-# `http-ext-proc-referencegrant` - `ext_proc` cross-namespace ref blocked without a valid ReferenceGrant
+# `http-ext-proc-referencegrant`: ext_proc dependency reconciliation
 
-This scenario verifies that a `CiliumEnvoyExtProcFilter.spec.backendRef` that
-crosses namespaces is **rejected** when the deployed `ReferenceGrant` does not
-cover the actual target Service.
+The route references a Coraza WAF filter in `backend-a`. The filter's processor
+Service is in `gateway-system`, so the filter needs a `ReferenceGrant` there.
+The fixture starts with a grant that names the wrong Service.
 
-A `ReferenceGrant` is intentionally deployed with the correct `from` group/kind
-but the wrong target Service name (`ext-proc-other` instead of
-`coraza-waf-extproc`). This proves that the grant-matching logic is enforced
-with specificity - a nearby but non-covering grant must not unblock the
-reference.
+| Change                                   | `ResolvedRefs`              | Gateway `/headers`          |
+| ---------------------------------------- | --------------------------- | --------------------------- |
+| Non-covering grant                       | `False` / `RefNotPermitted` | HTTP 500                    |
+| Grant names the processor Service        | `True`                      | WAF-marked backend response |
+| Filter references a missing Service port | `False` / `BackendNotFound` | HTTP 500                    |
+| Restore the filter                       | `True`                      | WAF-marked backend response |
+| Change only the processor Service port   | `False` / `BackendNotFound` | HTTP 500                    |
+| Restore the Service port                 | `True`                      | WAF-marked backend response |
+| Restore the non-covering grant           | `False` / `RefNotPermitted` | HTTP 500                    |
 
-## Resources
+After each change, the verifier checks Route status, the generated route action,
+and traffic. The Gateway parent remains `Accepted=True`, and the Route's UID
+and generation must not change. The verifier restores pending edits on failure.
+Run this scenario sequentially in the disposable Kind cluster; it patches its
+deployed fixture.
 
-| Resource                                                          | Namespace        | Purpose                                                          |
-| ----------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------- |
-| Gateway `rg-gateway`                                              | `gateway-system` | HTTP listener on port 80                                         |
-| `CiliumEnvoyExtProcFilter/coraza-waf`                             | `backend-a`      | Filter pointing to `coraza-waf-extproc` in `gateway-system`      |
-| `ReferenceGrant/allow-backend-a-ext-proc-filter-to-other-service` | `gateway-system` | Wrong grant - permits `ext-proc-other`, not `coraza-waf-extproc` |
-| `HTTPRoute/rg-route`                                              | `backend-a`      | Route using the ext_proc filter via `ExtensionRef`               |
-| `Deployment/coraza-waf-extproc`                                   | `gateway-system` | Coraza WAF ext_proc gRPC service (physically present)            |
-| `Pod/api`                                                         | `backend-a`      | go-httpbin backend                                               |
-
-## Verification
-
-What `verify.sh` checks:
-
-1. Backend pod and WAF deployment are Ready.
-2. Gateway is Accepted.
-3. HTTPRoute is Accepted (`Accepted=True`—listener accepts the route).
-4. HTTPRoute has `ResolvedRefs=False` with `reason=RefNotPermitted`.
-5. Listener `http` reports 1 attached route.
-6. Data plane fails closed (HTTP 500) due to default failure mode.
-
-## Prerequisites
-
-This scenario requires Cilium with `CiliumEnvoyExtProcFilter` support
-(`gatewayAPI.enableExtensionRefFilters=true`).
-
-## Run
+Requires a branch build with `gatewayAPI.enableExtensionRefFilters=true`.
 
 ```sh
-mise run //scenarios/06-extensions/http-ext-proc-referencegrant:start
+mise run //scenarios/06-extensions/http-ext-proc-referencegrant:start --delete
 ```

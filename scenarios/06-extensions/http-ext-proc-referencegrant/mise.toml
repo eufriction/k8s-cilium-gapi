@@ -3,12 +3,12 @@ SCENARIO_SKIP_VERSIONS = "1.19.10 1.20.0 1.20.1 1.20.4"
 
 [tasks.start]
 extends = "scenario:start"
-description = "Deploy the ext_proc ReferenceGrant enforcement scenario"
+description = "Deploy the ext_proc ReferenceGrant and dependency reconciliation scenario"
 depends = ["//:kind:load:apps{% if usage.verbose %} --verbose{% endif %}"]
 
 [tasks.verify]
 extends = "scenario:verify"
-description = "Verify ext_proc cross-namespace ref is blocked without a valid ReferenceGrant"
+description = "Verify ext_proc reconciles after ReferenceGrant, filter, and Service changes"
 
 [tasks.delete]
 extends = "scenario:delete"
