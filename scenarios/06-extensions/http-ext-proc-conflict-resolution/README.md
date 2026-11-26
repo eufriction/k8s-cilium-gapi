@@ -1,22 +1,28 @@
 # `http-ext-proc-conflict-resolution` - deterministic `ext_proc` ordering
 
-This scenario validates the conflict-resolution rules for Gateway API
-`ExtensionRef` filters backed by `CiliumEnvoyExtProcFilter`:
+This scenario validates listener-wide ordering for Gateway API `ExtensionRef`
+filters backed by `CiliumEnvoyExtProcFilter`:
 
-- the older `HTTPRoute` takes precedence over a newer route;
-- equal creation timestamps are ordered by namespace and name;
-- multiple ext_proc filters on one route retain their declaration order;
+- route precedence follows creation time, then namespace and name;
+- compatible routes retain their filter declaration order and share filters;
 - all ext_proc filters are placed before `ext_authz`; and
 - an unresolved ExtensionRef fails closed with HTTP 500.
 
 The scenario uses several hostnames on one Gateway so all resolved filters are
 combined into one listener-wide Envoy HTTP filter chain. Its `start` task stages
-the routes into older, equal-timestamp, and newer groups. It inspects the
-`CiliumEnvoyConfig` generated for that Gateway and computes the expected order
-from the live route creation timestamps, namespaces, names, and filter indexes.
-The `shared-a` and `shared-b` references occur on more than one route so the
-check also verifies that deduplication keeps the first occurrence selected by
-that precedence order.
+route creation to exercise creation-time precedence. Routes applied together
+may receive different timestamps; equal timestamps are not required.
+
+The expected CEC order uses the observed route timestamps, namespaces and names
+to rank filter occurrences, then applies the compatible route ordering constraints.
+The `shared-a` and `shared-b` references occur on multiple routes and are
+included once. A namespace or name tie-break is exercised only when the relevant
+routes have equal timestamps. Cilium's model unit tests cover those ties
+independently of cluster timing.
+
+This fixture does not contain conflicting ordering constraints. The
+`http-grpc-ext-proc-ordering-conflicts` scenario covers conflict status and
+resolution.
 
 ## Resources
 
@@ -42,8 +48,9 @@ What `verify.sh` checks:
 2. The Gateway and all seven HTTPRoutes report the expected attachment state.
 3. Valid routes report `ResolvedRefs=True`; the missing-reference route reports
    `ResolvedRefs=False` and `BackendNotFound`.
-4. The generated CEC contains exactly the expected deduplicated ext_proc filter
-   sequence, sorted by creation timestamp, namespace/name, and filter index.
+4. The generated CEC contains one nonempty HTTP filter chain with the expected
+   deduplicated `ext_proc` sequence, respecting route precedence and all
+   compatible route ordering constraints.
 5. Every ext_proc filter appears before the generated `ext_authz` filter in the
    listener HTTP filter chain.
 6. The authenticated route reaches the backend with both WAF and auth headers.

@@ -53,8 +53,7 @@ echo "PASS: invalid-route reports ResolvedRefs=False, reason=BackendNotFound"
 assert_listener_status ext-proc-conflict-resolution-gateway gateway-system http 7 HTTPRoute GRPCRoute
 
 cec_name=cilium-gateway-ext-proc-conflict-resolution-gateway
-retry_until 30 kubectl get cec/"$cec_name" -n gateway-system >/dev/null
-
+scenario_dir="${REPO_ROOT}/scenarios/06-extensions/http-ext-proc-conflict-resolution"
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
 actual_all="$tmp_dir/actual-all"
@@ -62,84 +61,68 @@ actual_extproc="$tmp_dir/actual-extproc"
 expected_extproc="$tmp_dir/expected-extproc"
 expected_rows="$tmp_dir/expected-rows"
 
-# The CEC stores Envoy resources as JSON objects in spec.resources. Select the
-# HTTP connection manager's filter list without depending on a fixed resource
-# index or on the representation of protobuf Any fields.
-kubectl get cec/"$cec_name" -n gateway-system -o json |
-  jq -r '
-      .spec.resources[]
-      | .. | objects
-      | select(.httpFilters? != null)
-      | .httpFilters[]?.name
-    ' >"$actual_all"
-grep '^envoy.filters.http.ext_proc/' "$actual_all" >"$actual_extproc" || true
-
-# This is the same precedence tuple used by Cilium's getUniqueExtProcFilters:
-# creationTimestamp, namespace, route name, then the ExtensionRef index. The
-# final awk step models the listener-wide deduplication by Envoy filter name.
+# These compatible sequences mirror the route manifests. Rank filters by the
+# observed route precedence, then preserve all route adjacency constraints.
 route_filter_specs=(
-  "backend-a|00-oldest-route|0|oldest-first"
-  "backend-a|00-oldest-route|1|shared-a"
-  "backend-a|00-oldest-route|2|oldest-last"
-  "backend-a|a-tie-route|0|shared-a"
-  "backend-a|a-tie-route|1|a-tie-last"
-  "backend-b|a-tie-route|0|b-tie-first"
-  "backend-b|a-tie-route|1|shared-b"
-  "backend-b|a-tie-route|2|b-tie-last"
-  "backend-b|b-tie-route|0|shared-b"
-  "backend-b|b-tie-route|1|b-name-tie-last"
-  "backend-b|newest-route|0|newest-first"
-  "backend-b|newest-route|1|newest-last"
-  "backend-a|auth-route|0|auth-extproc"
+  "backend-a|00-oldest-route|oldest-first|shared-a|oldest-last"
+  "backend-a|a-tie-route|shared-a|a-tie-last"
+  "backend-b|a-tie-route|b-tie-first|shared-b|b-tie-last"
+  "backend-b|b-tie-route|shared-b|b-name-tie-last"
+  "backend-b|newest-route|newest-first|newest-last"
+  "backend-a|auth-route|auth-extproc"
 )
-for route_filter in "${route_filter_specs[@]}"; do
-  IFS='|' read -r namespace route index filter <<<"$route_filter"
+for route_spec in "${route_filter_specs[@]}"; do
+  IFS='|' read -r -a fields <<<"$route_spec"
+  namespace=${fields[0]}
+  route=${fields[1]}
   timestamp=$(kubectl get httproute/"$route" -n "$namespace" \
     -o jsonpath='{.metadata.creationTimestamp}')
-  printf '%s\t%s\t%s\t%s\tenvoy.filters.http.ext_proc/%s/%s\n' \
-    "$timestamp" "$namespace" "$route" "$index" "$namespace" "$filter"
-done |
-  sort -t "$(printf '\t')" -k1,1 -k2,2 -k3,3 -k4,4n |
-  tee "$expected_rows" |
-  awk -F '\t' '!seen[$5]++ {print $5}' >"$expected_extproc"
+  if [ -z "$timestamp" ]; then
+    echo "FAIL: ${namespace}/${route} has no creation timestamp" >&2
+    exit 1
+  fi
+  for ((index = 2; index < ${#fields[@]}; index++)); do
+    printf '%s\t%s\t%s\t%s\tenvoy.filters.http.ext_proc/%s/%s\n' \
+      "$timestamp" "$namespace" "$route" "$((index - 2))" "$namespace" "${fields[index]}"
+  done
+done >"$tmp_dir/unsorted-rows"
+LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2 -k3,3 -k4,4n \
+  "$tmp_dir/unsorted-rows" >"$expected_rows"
+awk -f "$scenario_dir/expected-order.awk" "$expected_rows" >"$expected_extproc"
 
-if ! diff -u "$expected_extproc" "$actual_extproc"; then
-  echo "FAIL: generated ext_proc filter order does not match Gateway API precedence" >&2
-  echo "Expected order:" >&2
-  cat "$expected_extproc" >&2
-  echo "Actual order:" >&2
-  cat "$actual_extproc" >&2
-  exit 1
-fi
+assert_cec_filters() {
+  # Read order and auth placement from the same CEC snapshot on each attempt.
+  if ! kubectl get cec/"$cec_name" -n gateway-system -o json |
+    jq -r '
+      [.spec.resources[] | .. | objects | .httpFilters
+       | select(type == "array" and length > 0)]
+      | if length == 1 then .[0][].name
+        else error("expected one nonempty HTTP filter chain, found \(length)")
+        end
+    ' >"$actual_all"; then
+    echo "FAIL: could not read HTTP filters from ${cec_name}" >&2
+    return 1
+  fi
+  grep '^envoy.filters.http.ext_proc/' "$actual_all" >"$actual_extproc" || true
+  if ! diff -u "$expected_extproc" "$actual_extproc" >&2; then
+    echo "FAIL: generated ext_proc order does not match the observed route precedence and constraints" >&2
+    echo "Route precedence and filter declarations:" >&2
+    cat "$expected_rows" >&2
+    return 1
+  fi
 
-oldest_timestamp=$(kubectl get httproute/00-oldest-route -n backend-a \
-  -o jsonpath='{.metadata.creationTimestamp}')
-tie_a_timestamp=$(kubectl get httproute/a-tie-route -n backend-a \
-  -o jsonpath='{.metadata.creationTimestamp}')
-tie_b_timestamp=$(kubectl get httproute/a-tie-route -n backend-b \
-  -o jsonpath='{.metadata.creationTimestamp}')
-name_tie_timestamp=$(kubectl get httproute/b-tie-route -n backend-b \
-  -o jsonpath='{.metadata.creationTimestamp}')
-newest_timestamp=$(kubectl get httproute/newest-route -n backend-b \
-  -o jsonpath='{.metadata.creationTimestamp}')
-if ! [[ "$oldest_timestamp" < "$tie_a_timestamp" ]] ||
-  [ "$tie_a_timestamp" != "$tie_b_timestamp" ] ||
-  [ "$tie_a_timestamp" != "$name_tie_timestamp" ] ||
-  ! [[ "$tie_a_timestamp" < "$newest_timestamp" ]]; then
-  echo "FAIL: route timestamps do not form the intended older/tie/newer groups" >&2
-  printf '  oldest=%s\n  namespace-tie-a=%s\n  namespace-tie-b=%s\n  name-tie=%s\n  newest=%s\n' \
-    "$oldest_timestamp" "$tie_a_timestamp" "$tie_b_timestamp" "$name_tie_timestamp" "$newest_timestamp" >&2
-  exit 1
-fi
-echo "PASS: CEC ext_proc order follows creation time, namespace/name, filter index, and deduplication"
+  local first_auth last_extproc
+  first_auth=$(awk '/^envoy.filters.http.ext_authz\// {print NR; exit}' "$actual_all")
+  last_extproc=$(awk '/^envoy.filters.http.ext_proc\// {line=NR} END {print line+0}' "$actual_all")
+  if [ -z "$first_auth" ] || [ "$last_extproc" -eq 0 ] || [ "$last_extproc" -ge "$first_auth" ]; then
+    echo "FAIL: ext_proc filters are not all before ext_authz (last ext_proc line ${last_extproc}, first ext_authz line ${first_auth:-missing})" >&2
+    cat "$actual_all" >&2
+    return 1
+  fi
+}
 
-first_auth=$(awk '/^envoy.filters.http.ext_authz\// {print NR; exit}' "$actual_all")
-last_extproc=$(awk '/^envoy.filters.http.ext_proc\// {line=NR} END {print line+0}' "$actual_all")
-if [ -z "$first_auth" ] || [ "$last_extproc" -eq 0 ] || [ "$last_extproc" -ge "$first_auth" ]; then
-  echo "FAIL: ext_proc filters are not all before ext_authz (last ext_proc line ${last_extproc}, first ext_authz line ${first_auth:-missing})" >&2
-  cat "$actual_all" >&2
-  exit 1
-fi
+retry_until 30 assert_cec_filters
+echo "PASS: CEC ext_proc order follows observed route precedence and compatible constraints"
 echo "PASS: all ext_proc filters precede ext_authz in the generated HTTP filter chain"
 
 retry_until 20 curl -fsS -H "Host: ${HOST}" -H 'X-Authz-Token: allow' \
