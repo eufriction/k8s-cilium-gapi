@@ -20,9 +20,12 @@ included once. A namespace or name tie-break is exercised only when the relevant
 routes have equal timestamps. Cilium's model unit tests cover those ties
 independently of cluster timing.
 
-This fixture does not contain conflicting ordering constraints. The
-`http-grpc-ext-proc-ordering-conflicts` scenario covers conflict status and
-resolution.
+On `ext-proc-overlap.example.test`, a newer rule reverses the older route's
+`oldest-first` → `shared-a` constraint. Both references resolve. Only that
+exact match should drop out: `/anything/overlap` falls through to the `/`
+route in `backend-b`, while `/anything/sibling` still selects `backend-a`.
+The `http-grpc-ext-proc-ordering-conflicts` scenario covers fully rejected
+attachments and isolation across parents.
 
 ## Resources
 
@@ -34,6 +37,8 @@ resolution.
 | `HTTPRoute/b-tie-route`                        | `backend-b`             | Name tie-breaker route                       |
 | `HTTPRoute/newest-route`                       | `backend-b`             | Newer route                                  |
 | `HTTPRoute/auth-route`                         | `backend-a`             | ext_proc plus Gateway API ExternalAuth       |
+| `HTTPRoute/partial-conflict`                   | `backend-a`             | Conflicting exact match and valid sibling    |
+| `HTTPRoute/overlap-fallback`                   | `backend-b`             | Prefix fallback for the conflicting match    |
 | `HTTPRoute/invalid-route`                      | `backend-a`             | Missing ext_proc reference                   |
 | `CiliumEnvoyExtProcFilter/*`                   | `backend-a`/`backend-b` | Ordered filter instances                     |
 | `Deployment/coraza-waf-extproc`                | `gateway-system`        | ext_proc backend                             |
@@ -45,7 +50,7 @@ resolution.
 What `verify.sh` checks:
 
 1. The backend, Coraza WAF, and ExternalAuth workloads are Ready.
-2. The Gateway and all seven HTTPRoutes report the expected attachment state.
+2. The Gateway and all nine HTTPRoutes report the expected attachment state.
 3. Valid routes report `ResolvedRefs=True`; the missing-reference route reports
    `ResolvedRefs=False` and `BackendNotFound`.
 4. The generated CEC contains one nonempty HTTP filter chain with the expected
@@ -54,7 +59,10 @@ What `verify.sh` checks:
 5. Every ext_proc filter appears before the generated `ext_authz` filter in the
    listener HTTP filter chain.
 6. The authenticated route reaches the backend with both WAF and auth headers.
-7. The invalid route returns HTTP 500 instead of reaching the backend.
+7. The unresolved reference returns HTTP 500 instead of reaching the backend.
+8. The partially invalid parent reports `Accepted=True`, `ResolvedRefs=True`,
+   and `PartiallyInvalid=True/OrderingConflict`. The HTTP backends echo the
+   `X-Routed-To` marker of the selected rule for both overlap and sibling requests.
 
 ## Prerequisites
 

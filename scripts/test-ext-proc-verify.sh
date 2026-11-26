@@ -53,6 +53,12 @@ case "$*" in
   'get httproute/invalid-route -n backend-a -o jsonpath={.status.parents[0].conditions[?(@.type=="ResolvedRefs")].reason}')
     echo BackendNotFound
     ;;
+  'get httproute/partial-conflict -n backend-a -o json')
+    jq -n '{metadata: {generation: 1}, status: {parents: [{
+      controllerName: "io.cilium/gateway-controller", parentRef: {name: "ext-proc-conflict-resolution-gateway", namespace: "gateway-system", sectionName: "http"},
+      conditions: ["Accepted", "ResolvedRefs", "PartiallyInvalid"] | map({type: ., status: "True", observedGeneration: 1,
+        reason: (if . == "PartiallyInvalid" then "OrderingConflict" else . end)})}]}}'
+    ;;
   'get cec/cilium-gateway-ext-proc-conflict-resolution-gateway -n gateway-system -o json')
     printf 'read\n' >>"$MOCK_DIR/cec-reads"
     read_number=$(wc -l <"$MOCK_DIR/cec-reads")
@@ -88,6 +94,10 @@ cat >"$work_dir/bin/curl" <<'EOF'
 set -euo pipefail
 printf '%s\n' "$*" >>"$MOCK_DIR/curl-calls"
 case "$*" in
+  '-fsS --max-time 5 -H Host: ext-proc-overlap.example.test http://localhost:8080/anything/overlap')
+    echo '{"headers":{"X-Routed-To":["backend-b"]}}' ;;
+  '-fsS --max-time 5 -H Host: ext-proc-overlap.example.test http://localhost:8080/anything/sibling')
+    echo '{"headers":{"X-Routed-To":["backend-a"]}}' ;;
   '-fsS -H Host: ext-proc-auth.example.test -H X-Authz-Token: allow http://localhost:8080/headers')
     printf 'x-waf-result: allow\nx-ext-authz-result: allow\n'
     ;;
@@ -173,13 +183,14 @@ check() {
       fail_case "$name" 'authenticated request did not complete'
     grep -Fx 'PASS: invalid ext_proc reference fails closed with HTTP 500' "$MOCK_DIR/output" >/dev/null ||
       fail_case "$name" 'invalid-route check did not complete'
-    [ "$(wc -l <"$MOCK_DIR/curl-calls")" -eq 2 ] || fail_case "$name" 'expected two authenticated requests'
+    grep -Fx 'PASS: partial OrderingConflict falls through to backend-b; valid sibling still reaches backend-a' "$MOCK_DIR/output" >/dev/null ||
+      fail_case "$name" 'partial conflict check did not complete'
     grep -Fx 'http://localhost:8080/headers 500 30 -H Host: ext-proc-invalid.example.test' "$MOCK_DIR/http-status-calls" >/dev/null ||
       fail_case "$name" 'missing invalid-route HTTP status check'
     for ((attempt = 1; attempt < expected_reads; attempt++)); do
       printf 'assert_cec_filters %s failure\n' "$attempt" >>"$MOCK_DIR/expected-retries"
     done
-    printf 'assert_cec_filters %s success\ncurl 1 success\n' "$expected_reads" >>"$MOCK_DIR/expected-retries"
+    printf 'assert_cec_filters %s success\ncurl 1 success\nassert_partial_conflict 1 success\nassert_overlap_backend 1 success\nassert_overlap_backend 1 success\n' "$expected_reads" >>"$MOCK_DIR/expected-retries"
   else
     grep -F "$diagnostic" "$MOCK_DIR/output" >/dev/null || fail_case "$name" "missing diagnostic: $diagnostic"
     [ ! -s "$MOCK_DIR/curl-calls" ] && [ ! -s "$MOCK_DIR/http-status-calls" ] ||

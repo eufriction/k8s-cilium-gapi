@@ -31,6 +31,7 @@ tie_and_ordered_routes=(
   "backend-b|b-tie-route"
   "backend-b|newest-route"
   "backend-a|auth-route"
+  "backend-b|overlap-fallback"
 )
 for route in "${tie_and_ordered_routes[@]}"; do
   IFS='|' read -r namespace name <<<"$route"
@@ -38,7 +39,7 @@ for route in "${tie_and_ordered_routes[@]}"; do
   wait_route httproute "$name" "$namespace" ResolvedRefs
 done
 
-echo "PASS: six valid HTTPRoutes are Accepted=True and ResolvedRefs=True"
+echo "PASS: fully valid HTTPRoutes are Accepted=True and ResolvedRefs=True"
 
 wait_route httproute invalid-route backend-a
 wait_route httproute invalid-route backend-a ResolvedRefs False
@@ -50,7 +51,7 @@ if [ "$invalid_reason" != "BackendNotFound" ]; then
 fi
 echo "PASS: invalid-route reports ResolvedRefs=False, reason=BackendNotFound"
 
-assert_listener_status ext-proc-conflict-resolution-gateway gateway-system http 7 HTTPRoute GRPCRoute
+assert_listener_status ext-proc-conflict-resolution-gateway gateway-system http 9 HTTPRoute GRPCRoute
 
 cec_name=cilium-gateway-ext-proc-conflict-resolution-gateway
 scenario_dir="${REPO_ROOT}/scenarios/06-extensions/http-ext-proc-conflict-resolution"
@@ -141,3 +142,28 @@ echo "PASS: authenticated route runs ext_proc and ExternalAuth"
 wait_http_status "${BASE_URL}/headers" 500 30 \
   -H 'Host: ext-proc-invalid.example.test'
 echo "PASS: invalid ext_proc reference fails closed with HTTP 500"
+
+assert_partial_conflict() {
+  kubectl get httproute/partial-conflict -n backend-a -o json | jq -e '
+    .metadata.generation as $gen |
+    def condition($type; $reason): any(.conditions[]?;
+      .type == $type and .status == "True" and .reason == $reason and .observedGeneration == $gen);
+    any(.status.parents[]?; .controllerName == "io.cilium/gateway-controller"
+      and .parentRef.name == "ext-proc-conflict-resolution-gateway"
+      and .parentRef.namespace == "gateway-system" and .parentRef.sectionName == "http"
+      and condition("Accepted"; "Accepted") and condition("ResolvedRefs"; "ResolvedRefs")
+      and condition("PartiallyInvalid"; "OrderingConflict"))
+          or error("partial-conflict: expected accepted, resolved Gateway parent with PartiallyInvalid/OrderingConflict")' >/dev/null
+}
+
+assert_overlap_backend() {
+  local path="$1" backend="$2"
+  curl -fsS --max-time 5 -H 'Host: ext-proc-overlap.example.test' "${BASE_URL}/anything/$path" |
+    jq -e --arg backend "$backend" '.headers["X-Routed-To"] as $got | $got == [$backend]
+          or error("expected X-Routed-To=\($backend), got \($got)")' >/dev/null
+}
+
+retry_until 30 assert_partial_conflict
+retry_until 30 assert_overlap_backend overlap backend-b
+retry_until 30 assert_overlap_backend sibling backend-a
+echo "PASS: partial OrderingConflict falls through to backend-b; valid sibling still reaches backend-a"
