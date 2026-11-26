@@ -1,0 +1,14 @@
+[env]
+SCENARIO_SKIP_VERSIONS = "1.19.10 1.20.0 1.20.1 1.20.4"
+
+[tasks.start]
+extends = "scenario:start"
+description = "Deploy the mixed Gateway and GAMMA ext_proc scenario"
+depends = ["//:kind:load:apps{% if usage.verbose %} --verbose{% endif %}"]
+
+[tasks.verify]
+extends = "scenario:verify"
+description = "Verify ext_proc runs on the Gateway and fails closed on the Service parent"
+
+[tasks.delete]
+extends = "scenario:delete"

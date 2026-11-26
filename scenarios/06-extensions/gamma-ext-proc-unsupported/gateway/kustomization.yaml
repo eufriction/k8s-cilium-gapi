@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization.json
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ext-proc-gamma
+resources:
+  - ../00-services.yaml
+  - ../10-ext-proc-filter.yaml
+  - ../20-gateway.yaml
+  - ../30-httproute.yaml
+  # The shared fixture does not own the workloads in ext-proc-gamma.
+  - ../../../../apps/backend-http
+  - ../../../../apps/coraza-waf-extproc
+  - ../../../../apps/netshoot-client

@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ext-proc-gamma
+  labels:
+    app.kubernetes.io/part-of: demo
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mesh-source
+  labels:
+    app.kubernetes.io/part-of: demo
+spec:
+  # No selector: traffic must use GAMMA routing, not a backend on the source Service.
+  ports:
+    - name: http
+      port: 80
+      appProtocol: http
