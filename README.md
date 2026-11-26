@@ -204,6 +204,8 @@ mise run cilium:reload
 
 When `CILIUM_CHART_DIR` is set, the install tasks use the local chart path instead of `cilium/cilium --version`. The image vars are passed as `--set image.override=…` / `--set operator.image.override=…` to Helm and pre-loaded into kind.
 
+For ext_proc changes, use the [branch validation guide](docs/ext-proc-validation.md) to record the build and check cold startup with ExtensionRef enabled and disabled.
+
 ---
 
 ## Scenarios

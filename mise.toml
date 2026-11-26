@@ -483,6 +483,7 @@ description = "Install Cilium in kube-proxy-free mode using Helm"
 usage = '''
 flag "-v --verbose" env="VERBOSE"
 flag "--lb" env="LOAD_BALANCER" help="Use LoadBalancer service configuration"
+flag "--disable-extension-ref-filters" help="Disable Gateway API ExtensionRef filters for branch validation"
 '''
 depends = [
   "kind:load:cilium{% if usage.verbose %} --verbose{% endif %}",
@@ -512,6 +513,9 @@ helm_args+=(
   --set k8sServicePort=6443
   --set securityContext.privileged=true
 )
+if [ "${usage_disable_extension_ref_filters:-false}" = "true" ]; then
+  helm_args+=(--set gatewayAPI.enableExtensionRefFilters=false)
+fi
 if [ -n "${CILIUM_AGENT_IMAGE}" ]; then
   helm_args+=(--set "image.override=${CILIUM_AGENT_IMAGE}")
 fi
