@@ -103,18 +103,6 @@ printf 'PASS: preflight checks fixture overlays and rejects leftover resources\n
 rm -rf "$work_dir/scenarios"
 ln -s "$(pwd)/scenarios" "$work_dir/scenarios"
 
-# Execute the real task body with verbose disabled and fixture tasks mocked.
-awk '
-  /^\[tasks\."scenarios:run-all"\]$/ { task = 1; next }
-  task && /^run = """$/ { body = 1; next }
-  body && /^"""$/ { exit }
-  body {
-    sub(/\{% if usage.verbose %\} --verbose\{% endif %\}/, "")
-    gsub(/\\\\/, "\\")
-    print
-  }
-  END { if (!body) exit 1 }
-' mise.toml >"$work_dir/run-all.sh"
 cat >"$work_dir/bin/mise" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$MOCK_DIR/mise-calls"
@@ -134,7 +122,7 @@ printf 'kindccm-leftover\tCreated\t\n' >"$work_dir/proxies"
 : >"$work_dir/mise-calls"
 export RUN_LOG="$work_dir/runner log.txt" RUN_RESULTS="$work_dir/runner results.tsv"
 runner_status=0
-bash "$work_dir/run-all.sh" >"$work_dir/output" 2>&1 || runner_status=$?
+bash scripts/run-all-scenarios.sh >"$work_dir/output" 2>&1 || runner_status=$?
 if [ "$runner_status" -ne 2 ] || [ -s "$work_dir/mise-calls" ]; then
   cat "$work_dir/output" "$work_dir/mise-calls" >&2
   echo 'FAIL: rejected preflight must exit 2 without fixture setup or cleanup' >&2
@@ -150,7 +138,7 @@ cat >"$work_dir/bin/mise" <<'EOF'
 set -euo pipefail
 printf '%s\n' "$*" >>"$MOCK_DIR/mise-calls"
 case "$*" in
-  'run fixture:start') exit "$MOCK_START_STATUS" ;;
+  'run fixture:start' | 'run fixture:start --verbose') exit "$MOCK_START_STATUS" ;;
   'run fixture:delete')
     if [ "$MOCK_CLEANUP_STATUS" -eq 0 ]; then
       echo 'PASS: fixture cleanup'
@@ -178,7 +166,7 @@ while read -r name start verify cleanup terminal expected overall scenario; do
   export MOCK_START_STATUS="$start" MOCK_VERIFY_STATUS="$verify"
   export MOCK_CLEANUP_STATUS="$cleanup" MOCK_TERMINAL="$terminal"
   runner_status=0
-  bash "$work_dir/run-all.sh" >"$work_dir/output" 2>&1 || runner_status=$?
+  bash scripts/run-all-scenarios.sh >"$work_dir/output" 2>&1 || runner_status=$?
   if [ "$runner_status" -ne "$expected" ]; then
     cat "$work_dir/output" >&2
     echo "FAIL: $name returned $runner_status, expected $expected" >&2
@@ -222,13 +210,14 @@ runner_status=0
 (
   cd "$work_dir"
   unset RUN_LOG RUN_RESULTS
-  CILIUM_VERSION=1.20.4 bash ./run-all.sh >output 2>&1
+  CILIUM_VERSION=1.20.4 bash scripts/run-all-scenarios.sh --verbose >output 2>&1
 ) || runner_status=$?
 if [ "$runner_status" -ne 0 ]; then
   cat "$work_dir/output" >&2
   echo "FAIL: default named run returned $runner_status" >&2
   exit 1
 fi
+grep -Fxq 'run fixture:start --verbose' "$work_dir/mise-calls"
 run_log="$work_dir/run-1.20.4-1103-223045.log"
 run_results="$work_dir/run-1.20.4-1103-223045-results.tsv"
 grep -qx RUN_START "$run_log"
@@ -238,7 +227,7 @@ grep -F "$(printf 'status\tPASS')" "$run_results" >/dev/null
 (
   cd "$work_dir"
   unset RUN_LOG RUN_RESULTS
-  CILIUM_VERSION=1.20.4 bash ./run-all.sh >output 2>&1
+  CILIUM_VERSION=1.20.4 bash scripts/run-all-scenarios.sh >output 2>&1
 ) || runner_status=$?
 [ "$runner_status" -eq 0 ]
 [ -f "$work_dir/run-1.20.4-1103-223045-2.log" ]
@@ -251,7 +240,7 @@ printf 'kindccm-leftover\tCreated\t\n' >"$work_dir/proxies"
 printf 'status\tPASS\n' >"$RUN_RESULTS"
 : >"$work_dir/mise-calls"
 runner_status=0
-bash "$work_dir/run-all.sh" >"$work_dir/output" 2>&1 || runner_status=$?
+bash scripts/run-all-scenarios.sh >"$work_dir/output" 2>&1 || runner_status=$?
 [ "$runner_status" -eq 2 ]
 grep -F "$(printf 'status\tFAIL')" "$RUN_RESULTS" >/dev/null
 if grep -q '^scenario' "$RUN_RESULTS"; then
