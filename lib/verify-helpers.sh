@@ -213,6 +213,18 @@ assert_body() {
   echo "PASS: $url body contains '$pattern'"
 }
 
+# assert_waf_traffic <base_url> [<curl_args>...]
+# Clean requests bracket the three rejections to check the WAF still forwards traffic.
+assert_waf_traffic() {
+  local base_url="$1"
+  shift
+  assert_body "$base_url/headers" 'x-waf-result' "$@" || return $?
+  assert_http "$base_url/get?q=union+select+1+from+users" 403 "$@" || return $?
+  assert_http "$base_url/get?q=<script>alert(1)</script>" 403 "$@" || return $?
+  assert_http "$base_url/get?file=../../../etc/passwd" 403 "$@" || return $?
+  assert_body "$base_url/get?name=hello" 'x-waf-result' "$@"
+}
+
 # assert_redirect <url> <location_pattern> [<curl_args>...]
 #
 # Requests the headers for a URL and verifies that the Location header matches

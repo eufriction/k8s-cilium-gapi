@@ -50,20 +50,6 @@ fi
 baseline_metric=$(wait_for_ext_proc_metric_sum "$metric_name" "$metric_listener_prefix" "$metrics_timeout")
 echo "PASS: ext_proc Envoy metrics expose ceepf.backend_a.https_coraza_waf stats"
 
-# Test 1: Clean request passes through WAF after TLS termination.
-assert_body "${BASE_URL}/headers" 'x-waf-result' -k --resolve "$RESOLVE"
+assert_waf_traffic "$BASE_URL" -k --resolve "$RESOLVE"
 
-# Test 2: SQL injection is blocked by WAF.
-assert_http "${BASE_URL}/get?q=union+select+1+from+users" 403 -k --resolve "$RESOLVE"
-
-# Test 3: XSS attempt is blocked by WAF.
-assert_http "${BASE_URL}/get?q=<script>alert(1)</script>" 403 -k --resolve "$RESOLVE"
-
-# Test 4: Path traversal is blocked by WAF.
-assert_http "${BASE_URL}/get?file=../../../etc/passwd" 403 -k --resolve "$RESOLVE"
-
-# Test 5: Another clean request confirms WAF is not over-blocking.
-assert_body "${BASE_URL}/get?name=hello" 'x-waf-result' -k --resolve "$RESOLVE"
-
-# Test 6: Envoy ext_proc metrics increase after WAF traffic.
 assert_ext_proc_metric_increased "$metric_name" "$metric_listener_prefix" "$baseline_metric" "$metrics_timeout" "HTTPS WAF traffic"
