@@ -142,6 +142,15 @@ wait_http_status() {
   return 1
 }
 
+# write_mtls_credentials <backend-namespace> <output-prefix>
+# The caller owns the private temp directory containing the prefixed files.
+write_mtls_credentials() {
+  local ns="$1" prefix="$2"
+  kubectl get secret "$ns-mtls-server" -n "$ns" -o jsonpath='{.data.ca\.crt}' | base64 -d >"$prefix-ca.crt" || return $?
+  kubectl get secret "$ns-mtls-client" -n "$ns" -o jsonpath='{.data.tls\.crt}' | base64 -d >"$prefix-client.crt" || return $?
+  kubectl get secret "$ns-mtls-client" -n "$ns" -o jsonpath='{.data.tls\.key}' | base64 -d >"$prefix-client.key"
+}
+
 # assert_tls_isolation <url> <label> [<curl_args>...]
 #
 # Asserts that a TLS connection attempt fails (status 000), proving per-port
