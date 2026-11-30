@@ -263,6 +263,26 @@ wait_route() {
     --timeout="${ROUTE_READY_TIMEOUT:-30}s"
 }
 
+# assert_route_accepted <kind> <name> <namespace> <listener>
+# For single-parent routes. The listener labels the expectation; the route's
+# Accepted condition, not the label, determines the result.
+assert_route_accepted() {
+  local kind="$1" name="$2" ns="$3" listener="$4" details
+  if wait_route "$kind" "$name" "$ns" 2>/dev/null; then
+    echo "PASS: $kind $ns/$name accepted by $listener listener"
+    return 0
+  fi
+
+  echo "FAIL: $kind $ns/$name NOT accepted by $listener listener" >&2
+  if details=$(kubectl get "$kind/$name" -n "$ns" \
+    -o jsonpath='{range .status.parents[0].conditions[?(@.type=="Accepted")]}  reason: {.reason}{"\n"}  message: {.message}{end}') && [ -n "$details" ]; then
+    printf '%s\n' "$details" >&2
+  else
+    echo '  Accepted condition unavailable' >&2
+  fi
+  return 1
+}
+
 # assert_cec_ext_proc_order <cec-name> <cec-namespace> <filter-namespace> <filter-name>...
 #
 # Verifies the exact, order-sensitive ext_proc filter list in every generated

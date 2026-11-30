@@ -20,59 +20,12 @@ echo "--- Checking route acceptance (4 listeners, per-listener kind restrictions
 
 route_fail=0
 
-if ! wait_route httproute http-redirect gateway-system 2>/dev/null; then
-  echo "FAIL: HTTPRoute http-redirect NOT accepted by http listener"
-  echo "  reason: $(kubectl get httproute http-redirect -n gateway-system -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get httproute http-redirect -n gateway-system -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: HTTPRoute http-redirect accepted by http listener"
-fi
-
-if ! wait_route httproute backend-a-https-route backend-a 2>/dev/null; then
-  echo "FAIL: HTTPRoute backend-a NOT accepted by https listener"
-  echo "  reason: $(kubectl get httproute backend-a-https-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get httproute backend-a-https-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: HTTPRoute backend-a accepted by https listener"
-fi
-
-if ! wait_route httproute backend-b-https-route backend-b 2>/dev/null; then
-  echo "FAIL: HTTPRoute backend-b NOT accepted by https listener"
-  echo "  reason: $(kubectl get httproute backend-b-https-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get httproute backend-b-https-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: HTTPRoute backend-b accepted by https listener"
-fi
-
-if ! wait_route grpcroute backend-a-grpc-route backend-a 2>/dev/null; then
-  echo "FAIL: GRPCRoute backend-a NOT accepted by grpcs listener"
-  echo "  reason: $(kubectl get grpcroute backend-a-grpc-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get grpcroute backend-a-grpc-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: GRPCRoute backend-a accepted by grpcs listener"
-fi
-
-if ! wait_route grpcroute backend-b-grpc-route backend-b 2>/dev/null; then
-  echo "FAIL: GRPCRoute backend-b NOT accepted by grpcs listener"
-  echo "  reason: $(kubectl get grpcroute backend-b-grpc-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get grpcroute backend-b-grpc-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: GRPCRoute backend-b accepted by grpcs listener"
-fi
-
-if ! wait_route tlsroute backend-a-tls-route backend-a 2>/dev/null; then
-  echo "FAIL: TLSRoute backend-a NOT accepted by tls-passthrough listener"
-  echo "  reason: $(kubectl get tlsroute backend-a-tls-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get tlsroute backend-a-tls-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: TLSRoute backend-a accepted by tls-passthrough listener"
-fi
+assert_route_accepted HTTPRoute http-redirect gateway-system http || route_fail=1
+assert_route_accepted HTTPRoute backend-a-https-route backend-a https || route_fail=1
+assert_route_accepted HTTPRoute backend-b-https-route backend-b https || route_fail=1
+assert_route_accepted GRPCRoute backend-a-grpc-route backend-a grpcs || route_fail=1
+assert_route_accepted GRPCRoute backend-b-grpc-route backend-b grpcs || route_fail=1
+assert_route_accepted TLSRoute backend-a-tls-route backend-a tls-passthrough || route_fail=1
 
 if [ "$route_fail" -eq 1 ]; then
   echo ""

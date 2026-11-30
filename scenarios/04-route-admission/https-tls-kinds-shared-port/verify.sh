@@ -18,23 +18,8 @@ wait_gateway kind-https-tls-gateway gateway-system
 echo "--- Checking route acceptance ---"
 route_fail=0
 
-if ! wait_route httproute backend-a-web-route backend-a 2>/dev/null; then
-  echo "FAIL: HTTPRoute backend-a-web-route NOT accepted by https listener"
-  echo "  reason: $(kubectl get httproute backend-a-web-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get httproute backend-a-web-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: HTTPRoute backend-a-web-route accepted by https listener"
-fi
-
-if ! wait_route tlsroute backend-b-mtls-route backend-b 2>/dev/null; then
-  echo "FAIL: TLSRoute backend-b-mtls-route NOT accepted by tls listener"
-  echo "  reason: $(kubectl get tlsroute backend-b-mtls-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].reason}')"
-  echo "  message: $(kubectl get tlsroute backend-b-mtls-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')"
-  route_fail=1
-else
-  echo "PASS: TLSRoute backend-b-mtls-route accepted by tls listener"
-fi
+assert_route_accepted HTTPRoute backend-a-web-route backend-a https || route_fail=1
+assert_route_accepted TLSRoute backend-b-mtls-route backend-b tls || route_fail=1
 
 if [ "$route_fail" -eq 1 ]; then
   echo ""
