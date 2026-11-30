@@ -13,7 +13,10 @@ export REAL_MKTEMP
 REAL_MKTEMP=$(command -v mktemp)
 export PATH="$work_dir/bin:$PATH"
 
+export VERIFY_HELPERS="$repo_root/lib/verify-helpers.sh"
 cat >"$work_dir/repo/lib/verify-helpers.sh" <<'EOF'
+# shellcheck source=lib/verify-helpers.sh
+source "$VERIFY_HELPERS"
 skip_on_versions() { :; }
 require_crd() { :; }
 gateway_ports() { PORT_80=8080; }

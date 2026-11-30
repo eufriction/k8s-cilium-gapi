@@ -213,6 +213,25 @@ assert_body() {
   echo "PASS: $url body contains '$pattern'"
 }
 
+# assert_response_markers <body> <label> <present|absent> <literal-marker>...
+# Use the same response for every marker. Scope nocasematch to this assertion.
+assert_response_markers() (
+  if [ "$#" -lt 4 ]; then
+    echo 'assert_response_markers requires a body, label, expectation, and marker' >&2
+    return 2
+  fi
+  local body="$1" label="$2" expected="$3" marker actual
+  shift 3
+  shopt -s nocasematch
+  for marker in "$@"; do
+    if [[ $body == *"$marker"* ]]; then actual=present; else actual=absent; fi
+    if [ "$actual" != "$expected" ]; then
+      printf "FAIL: %s expected '%s' to be %s (was %s)\n" "$label" "$marker" "$expected" "$actual" >&2
+      return 1
+    fi
+  done
+)
+
 # assert_waf_traffic <base_url> [<curl_args>...]
 # Clean requests bracket the three rejections to check the WAF still forwards traffic.
 assert_waf_traffic() {

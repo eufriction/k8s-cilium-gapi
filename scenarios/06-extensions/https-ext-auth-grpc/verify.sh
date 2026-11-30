@@ -28,27 +28,14 @@ assert_listener_status ext-auth-grpc-gateway gateway-system https 1 HTTPRoute GR
 retry_until 10 curl -kfsS --resolve "$RESOLVE" "${BASE_URL}/public/headers" >/dev/null
 
 public_body=$(curl -kfsS --resolve "$RESOLVE" "${BASE_URL}/public/headers")
-if echo "$public_body" | grep -qi 'x-ext-authz-result'; then
-  echo "FAIL: public path unexpectedly included ExternalAuth result header" >&2
-  echo "$public_body" >&2
-  exit 1
-fi
+assert_response_markers "$public_body" /public absent x-ext-authz-result
 echo "PASS: /public reaches backend without ExternalAuth header"
 
 assert_http "${BASE_URL}/grpc-auth/headers" 403 -k --resolve "$RESOLVE"
 echo "PASS: /grpc-auth without token denied (HTTP 403)"
 
 body=$(curl -kfsS --resolve "$RESOLVE" -H 'X-Authz-Token: allow' "${BASE_URL}/grpc-auth/headers")
-if ! echo "$body" | grep -qi 'x-ext-authz-result'; then
-  echo "FAIL: /grpc-auth allowed request missing X-Ext-Authz-Result header" >&2
-  echo "$body" >&2
-  exit 1
-fi
-if ! echo "$body" | grep -qi 'allowed-grpc'; then
-  echo "FAIL: /grpc-auth allowed request missing allowed-grpc marker" >&2
-  echo "$body" >&2
-  exit 1
-fi
+assert_response_markers "$body" /grpc-auth present x-ext-authz-result allowed-grpc
 echo "PASS: /grpc-auth with token allowed and gRPC auth result forwarded"
 
 assert_body "${BASE_URL}/grpc-auth-shared/headers" 'allowed-grpc' \

@@ -129,14 +129,7 @@ echo "PASS: all ext_proc filters precede ext_authz in the generated HTTP filter 
 retry_until 20 curl -fsS -H "Host: ${HOST}" -H 'X-Authz-Token: allow' \
   "${BASE_URL}/headers" >/dev/null
 body=$(curl -fsS -H "Host: ${HOST}" -H 'X-Authz-Token: allow' "${BASE_URL}/headers")
-if ! echo "$body" | grep -qi 'x-waf-result'; then
-  echo "FAIL: authenticated route is missing x-waf-result" >&2
-  exit 1
-fi
-if ! echo "$body" | grep -qi 'x-ext-authz-result'; then
-  echo "FAIL: authenticated route is missing x-ext-authz-result" >&2
-  exit 1
-fi
+assert_response_markers "$body" "authenticated /headers" present x-waf-result x-ext-authz-result
 echo "PASS: authenticated route runs ext_proc and ExternalAuth"
 
 wait_http_status "${BASE_URL}/headers" 500 30 \

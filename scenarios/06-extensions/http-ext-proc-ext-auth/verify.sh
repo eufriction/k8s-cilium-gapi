@@ -48,16 +48,7 @@ retry_until 10 curl -fsS -H "Host: ${HOST}" "${BASE_URL}/public/headers" >/dev/n
 
 # Test 1: /public — no filters active, neither WAF nor auth header injected
 public_body=$(curl -fsS -H "Host: ${HOST}" "${BASE_URL}/public/headers")
-if echo "$public_body" | grep -qi 'x-waf-result'; then
-  echo "FAIL: /public unexpectedly has x-waf-result (WAF should not be active on this path)" >&2
-  echo "$public_body" >&2
-  exit 1
-fi
-if echo "$public_body" | grep -qi 'x-ext-authz-result'; then
-  echo "FAIL: /public unexpectedly has x-ext-authz-result (ExternalAuth should not be active on this path)" >&2
-  echo "$public_body" >&2
-  exit 1
-fi
+assert_response_markers "$public_body" /public absent x-waf-result x-ext-authz-result
 echo "PASS: /public reaches backend with neither WAF nor ExternalAuth header"
 
 if [ "${EXPECT_EXT_PROC_DISABLED:-false}" = true ]; then
@@ -71,16 +62,7 @@ fi
 # The WAF injects x-waf-result and the auth service injects x-ext-authz-result
 # as upstream request headers, both visible in go-httpbin /headers output.
 body=$(curl -fsS -H "Host: ${HOST}" -H 'X-Authz-Token: allow' "${BASE_URL}/protected/headers")
-if ! echo "$body" | grep -qi 'x-waf-result'; then
-  echo "FAIL: /protected missing x-waf-result — WAF (ext_proc) filter not active on this rule" >&2
-  echo "$body" >&2
-  exit 1
-fi
-if ! echo "$body" | grep -qi 'x-ext-authz-result'; then
-  echo "FAIL: /protected missing x-ext-authz-result — ExternalAuth filter not active on this rule" >&2
-  echo "$body" >&2
-  exit 1
-fi
+assert_response_markers "$body" /protected present x-waf-result x-ext-authz-result
 echo "PASS: /protected with auth token — both WAF and ExternalAuth filters active (coexistence confirmed)"
 
 # Test 3: /protected without auth token — ExternalAuth must deny

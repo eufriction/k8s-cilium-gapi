@@ -60,13 +60,8 @@ echo "PASS: /anything/protected without a token is denied — route cache retain
 # rewritten to the public prefix, yet the request is still served by the
 # protected rule and still passes through ExternalAuth.
 body=$(curl -fsS -H "Host: ${HOST}" -H 'X-Authz-Token: allow' "${BASE_URL}/anything/protected/data")
-for pattern in 'x-route-mutator' 'rewrote' 'protected-rule' 'x-ext-authz-result' '/anything/public/data'; do
-  if ! printf '%s\n' "$body" | grep -qi -- "$pattern"; then
-    echo "FAIL: /anything/protected response missing '${pattern}'" >&2
-    printf '%s\n' "$body" >&2
-    exit 1
-  fi
-done
+assert_response_markers "$body" /anything/protected present \
+  x-route-mutator rewrote protected-rule x-ext-authz-result /anything/public/data
 if printf '%s\n' "$body" | grep -qi 'public-rule'; then
   echo "FAIL: /anything/protected served by the public rule — the route cache was cleared" >&2
   printf '%s\n' "$body" >&2
