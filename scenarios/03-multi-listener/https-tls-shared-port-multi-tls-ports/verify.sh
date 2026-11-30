@@ -76,6 +76,5 @@ echo "PASS: TLS passthrough — mtls-443.example.test on port 443, shared with H
 
 # --- Status message checks ---
 for route in backend-b-mtls-50051-route backend-b-mtls-9443-route backend-b-mtls-443-route; do
-  msg=$(kubectl get "tlsroute/${route}" -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-  assert_msg "$msg" "X_TLSROUTE_ACCEPTED_MSG" "$route"
+  assert_route_accepted_message tlsroute "$route" backend-b X_TLSROUTE_ACCEPTED_MSG
 done

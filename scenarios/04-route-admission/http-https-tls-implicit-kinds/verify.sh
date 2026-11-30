@@ -87,8 +87,6 @@ retry_until 10 curl -fsS --resolve "mtls.example.test:${PORT_443}:127.0.0.1" \
 echo "PASS: TLS passthrough — mtls.example.test mTLS on port 443"
 
 # --- Status message assertions ---
-msg=$(kubectl get httproute/backend-a-app-route -n gateway-system -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-assert_msg "$msg" "X_HTTPROUTE_ACCEPTED_MSG" "backend-a-app-route"
+assert_route_accepted_message httproute backend-a-app-route gateway-system X_HTTPROUTE_ACCEPTED_MSG
 
-msg=$(kubectl get tlsroute/backend-b-mtls-route -n gateway-system -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-assert_msg "$msg" "X_TLSROUTE_ACCEPTED_MSG" "backend-b-mtls-route"
+assert_route_accepted_message tlsroute backend-b-mtls-route gateway-system X_TLSROUTE_ACCEPTED_MSG

@@ -29,8 +29,6 @@ assert_http "http://localhost:${PORT_80}/headers" 200 \
   -H 'Host: backend-b.example.test'
 
 # cilium/cilium#43881 — Accepted message
-msg=$(kubectl get httproute/backend-a-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-assert_msg "$msg" "X_HTTPROUTE_ACCEPTED_MSG" "backend-a-route"
+assert_route_accepted_message httproute backend-a-route backend-a X_HTTPROUTE_ACCEPTED_MSG
 
-msg=$(kubectl get httproute/backend-b-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-assert_msg "$msg" "X_HTTPROUTE_ACCEPTED_MSG" "backend-b-route"
+assert_route_accepted_message httproute backend-b-route backend-b X_HTTPROUTE_ACCEPTED_MSG

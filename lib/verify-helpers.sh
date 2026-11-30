@@ -285,14 +285,15 @@ assert_cec_ext_proc_order() {
   echo "PASS: ${cec_name} ext_proc order is $(printf '%s ' "$@")"
 }
 
-# assert_msg <actual> <env_var_name> <resource_label>
+# assert_route_accepted_message <kind> <name> <namespace> <expected_message_env_var>
 #
-# Compares an actual status message against the value of the named env var.
-# If the env var is empty/unset, the check is skipped (exit 0).
-# Prints PASS/FAIL and returns 0/1.
-assert_msg() {
-  local actual="$1" var_name="$2" resource="$3"
-  local expected="${!var_name:-}"
+# For single-parent routes only. An unset or empty expectation skips the
+# comparison, but a failed route lookup still fails the check.
+assert_route_accepted_message() {
+  local kind="$1" resource="$2" ns="$3" var_name="$4"
+  local expected="${!var_name:-}" actual
+  actual=$(kubectl get "$kind/$resource" -n "$ns" \
+    -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}') || return $?
 
   if [ -z "$expected" ]; then
     echo "SKIP: ${resource} message check — ${var_name} not set"

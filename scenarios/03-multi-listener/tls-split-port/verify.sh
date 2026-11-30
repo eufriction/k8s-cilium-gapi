@@ -65,8 +65,6 @@ if curl -fsS --resolve "mtls-b.example.test:${PORT_50051}:127.0.0.1" \
 fi
 echo "PASS: backend-b rejects missing client cert"
 
-msg=$(kubectl get tlsroute/backend-a-mtls-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-assert_msg "$msg" "X_TLSROUTE_ACCEPTED_MSG" "backend-a-mtls-route"
+assert_route_accepted_message tlsroute backend-a-mtls-route backend-a X_TLSROUTE_ACCEPTED_MSG
 
-msg=$(kubectl get tlsroute/backend-b-mtls-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-assert_msg "$msg" "X_TLSROUTE_ACCEPTED_MSG" "backend-b-mtls-route"
+assert_route_accepted_message tlsroute backend-b-mtls-route backend-b X_TLSROUTE_ACCEPTED_MSG

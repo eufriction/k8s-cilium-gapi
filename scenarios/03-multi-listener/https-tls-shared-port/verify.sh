@@ -51,5 +51,4 @@ echo "PASS: TLS passthrough — mtls-b.example.test mTLS on port 443"
 
 # --- Status message checks ---
 # cilium/cilium#43881 — pre-1.19.6 releases report "Accepted HTTPRoute"
-msg=$(kubectl get tlsroute/backend-b-mtls-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-assert_msg "$msg" "X_TLSROUTE_ACCEPTED_MSG" "backend-b-mtls-route"
+assert_route_accepted_message tlsroute backend-b-mtls-route backend-b X_TLSROUTE_ACCEPTED_MSG
