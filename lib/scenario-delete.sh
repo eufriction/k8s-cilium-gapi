@@ -36,25 +36,33 @@ if ! kubectl rollout status daemonset/cilium -n kube-system --timeout=15s >/dev/
   sleep 5
 fi
 
-# Capture the Gateway identities before deletion. The generated Service, CEC,
-# kindccm container, and Envoy resources are named from this identity.
+manifest_identities() {
+  kubectl get -f - --ignore-not-found --no-headers \
+    -o custom-columns='API:.apiVersion,KIND:.kind,NAMESPACE:.metadata.namespace,NAME:.metadata.name'
+}
+
+# Capture identities before deletion so the convergence check can still find
+# the generated Service, CEC, kindccm container, and Envoy resources.
 if [ "${FIXTURE_DEPLOYED:-}" = "true" ] && [ -d gateway ]; then
   MANIFESTS=$(kubectl kustomize gateway/ --load-restrictor=LoadRestrictionsNone)
+  identities=$(manifest_identities <<<"$MANIFESTS")
 else
   MANIFESTS=$(kubectl kustomize . --load-restrictor=LoadRestrictionsNone 2>/dev/null || true)
+  identities=$(manifest_identities <<<"$MANIFESTS" 2>/dev/null || true)
 fi
-GATEWAYS=$(printf '%s\n' "$MANIFESTS" |
-  kubectl get -f - --no-headers \
-    -o custom-columns='KIND:.kind,NAMESPACE:.metadata.namespace,NAME:.metadata.name' 2>/dev/null |
-  awk '$1 == "Gateway" { print $2 "/" $3 }' || true)
+GATEWAYS=$(awk '$2 == "Gateway" { print $3 "/" $4 }' <<<"$identities")
 
 if [ "${FIXTURE_DEPLOYED:-}" = "true" ] && [ -d gateway ]; then
   # Ordered deletion: remove routes first, then gateway + certs.
   # This reduces reconciliation pressure on the cilium-agent and operator
   # by letting them process route removal before the gateway disappears.
-  ROUTES=$(echo "$MANIFESTS" | kubectl get -f - -o name 2>/dev/null | grep -E "httproute|grpcroute|tlsroute" || true)
-  if [ -n "$ROUTES" ]; then
-    echo "$ROUTES" | xargs kubectl delete --ignore-not-found
+  routes=$(awk '$1 ~ /^gateway\.networking\.k8s\.io\// && $2 ~ /^(HTTPRoute|GRPCRoute|TLSRoute)$/ {
+    print tolower($2) ".gateway.networking.k8s.io/" $4, $3
+  }' <<<"$identities")
+  if [ -n "$routes" ]; then
+    while read -r route namespace; do
+      kubectl delete "$route" -n "$namespace" --ignore-not-found
+    done <<<"$routes"
     sleep 2
   fi
   # Now delete the remaining resources (gateway, certificates, issuers).
