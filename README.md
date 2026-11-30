@@ -124,44 +124,21 @@ The [test results table](#test-results-by-version) uses LB mode for all released
 
 ### Version profiles
 
-The default Cilium version and version-conditional flags are set in `mise.toml` `[env]`. To test against a different version, copy a version profile to `mise.local.toml`:
+Run `mise run cluster:start` to use the released chart and images. The root
+[`mise.toml`](mise.toml) pins `CILIUM_VERSION` and `GATEWAY_API_VERSION`; no local
+profile is needed. For a local chart and images, follow [Branch builds](#branch-builds).
 
-```sh
-cp versions/1.19.10.toml mise.local.toml
-mise run cluster:restart
-mise run --continue-on-error --jobs 1 '//scenarios/...:start' --delete 2>&1 | tee run.log
-mise run cluster:delete
-rm mise.local.toml
-```
-
-Available profiles in `versions/`:
-
-| File           | Cilium      | Gateway API | Notes                               |
-| -------------- | ----------- | ----------- | ----------------------------------- |
-| `1.19.10.toml` | 1.19.10     | 1.4.1       | Default release                     |
-| `1.20.4.toml`  | 1.20.4      | 1.6.3       | Stable 1.20.x profile               |
-| `branch.toml`  | local build | 1.6.3       | Main/branch build from local images |
-
-Each profile sets `CILIUM_VERSION`, `GATEWAY_API_VERSION`, and `X_*` env vars that control version-conditional verify behavior (expected status messages, TLSRoute API version).
-
-The 1.19.10 profile retains the compatible Gateway API 1.4.1 external CRD bundle; [Cilium's Go dependency](https://github.com/cilium/cilium/blob/v1.19.10/go.mod) is 1.4.0-rc.2. Cilium 1.19.10 does not support Gateway API `ExternalAuth` or `CiliumEnvoyExtProcFilter` ingestion.
-
-The 1.20.4 profile pins Gateway API 1.6.3 to match [Cilium's release dependency](https://github.com/cilium/cilium/blob/v1.20.4/go.mod). The runner installs the experimental CRD bundle, which serves both TLSRoute `v1` and the `v1alpha2` used by existing manifests. Cilium 1.20.4 does not include `CiliumEnvoyExtProcFilter`. The latest LB-mode run recorded 35 scenario passes, 1 failure, and 10 version-guard skips (`run-1.20.4-1103-2230.log`).
+The scenarios use the experimental Gateway API CRD bundle and
+`gateway.networking.k8s.io/v1` TLSRoutes. Check the scenario prerequisites for
+optional features such as HTTPRoute `ExternalAuth` and ext_proc `ExtensionRef`.
 
 #### Skip logic
 
-Scenarios with known bugs or unsupported features declare a `SCENARIO_SKIP_VERSIONS` env var. Each scenario's `mise.toml` is the executable source of truth for its skip list:
-
-```toml
-[env]
-SCENARIO_SKIP_VERSIONS = "1.19.10 1.20.0 1.20.1 1.20.4"
-```
+Scenarios with known bugs or unsupported features declare a `SCENARIO_SKIP_VERSIONS` env var. Each scenario's `mise.toml` is the executable source of truth for its skip list.
 
 Before deploying, the `scenario:start` template compares `CILIUM_VERSION` against this space-separated list. If it matches, the scenario is skipped with exit 0. The same validation runs inside `verify.sh` via `skip_on_versions` as a safety net for standalone invocation.
 
-Skip lists contain only `1.19.10` and stable `1.20.x` releases, with no prerelease or RC entries. The three profiles above define the supported profile set; stable 1.20.0 and 1.20.1 results remain in the table as historical observations, not available profiles.
-
-Branch builds set `CILIUM_VERSION = "branch"`, which never matches a release version, so branch builds run every scenario and report real pass/fail results.
+A skip list identifies affected releases, not supported profiles. Branch builds use `CILIUM_VERSION = "branch"` and do not match release-only guards.
 
 ### Branch builds
 
@@ -173,7 +150,7 @@ make kind-image-agent
 make kind-image-operator
 ```
 
-Then copy `branch.toml` and adjust `CILIUM_CHART_DIR` if needed:
+If you have no `mise.local.toml`, select the branch profile as shown below. Otherwise, merge its `[env]` settings into your existing file. Adjust `CILIUM_CHART_DIR` if needed:
 
 ```sh
 cp versions/branch.toml mise.local.toml
@@ -193,8 +170,9 @@ Then run the standard workflow - `cluster:start` handles image loading and Helm 
 mise run cluster:restart
 mise run --continue-on-error --jobs 1 '//scenarios/...:start' --delete 2>&1 | tee run-branch.log
 mise run cluster:delete
-rm mise.local.toml
 ```
+
+To return to stable, remove the branch overrides. Delete `mise.local.toml` only if you created it solely for this run.
 
 To reload after rebuilding images without recreating the cluster:
 
@@ -204,7 +182,7 @@ mise run cilium:reload
 
 When `CILIUM_CHART_DIR` is set, the install tasks use the local chart path instead of `cilium/cilium --version`. The image vars are passed as `--set image.override=…` / `--set operator.image.override=…` to Helm and pre-loaded into kind.
 
-For ext_proc changes, use the [branch validation guide](docs/ext-proc-validation.md) to record the build and check cold startup with ExtensionRef enabled and disabled.
+For ext_proc changes, use the [branch validation guide](docs/ext-proc-validation.md) to record the build and verify cold startup both with and without ExtensionRef support turned on.
 
 ---
 
@@ -228,7 +206,7 @@ See the [Known Cilium bugs](#known-cilium-bugs) table for failure details, and [
 
 ### Known Cilium bugs
 
-Scenarios affected by known bugs declare `SCENARIO_SKIP_VERSIONS` in their `mise.toml` to skip broken Cilium releases automatically. The verify scripts also call `skip_on_versions` as a safety net. See the preceding [Skip logic](#skip-logic) section.
+The tables record where bugs were observed and which releases shipped fixes. A known failure is not necessarily skipped; see each scenario's [skip list](#skip-logic).
 
 #### Open bugs
 
@@ -317,9 +295,10 @@ Runs use LB mode (`cluster:start --lb` + `cloud-provider-kind`). ✅ means the s
 
 - `apps/`: reusable, namespace-agnostic app bases [`apps/README.md`](apps/README.md)
 - `scenarios/`: each scenario is a [mise monorepo config root](https://mise.jdx.dev/tasks/monorepo.html) with its own `mise.toml` + `verify.sh`
-- `versions/`: version profiles for multi-version testing (copy to `mise.local.toml`)
+- `versions/<release>.toml`: pins for a specific released Cilium profile
+- `versions/branch.toml`: local chart and image settings for branch builds
 - `lib/`: shared Bash helpers
-  - `verify-helpers.sh`: assertions, waits, and version guards
+  - `verify-helpers.sh`: wait helpers, assertions for routes and listeners, and release-specific skips
   - `scenario-delete.sh`: scenario resource cleanup
   - `envoy-readiness.sh`: convergence and teardown checks
   - `envoy-metrics.sh`: ext_proc metric polling

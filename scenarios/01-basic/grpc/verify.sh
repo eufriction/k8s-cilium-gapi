@@ -34,7 +34,7 @@ assert_grpc grpc-a.example.test "$PORT_443" grpc-backend-a
 
 assert_grpc grpc-b.example.test "$PORT_443" grpc-backend-b
 
-# cilium/cilium#43881 — pre-1.19.6 releases report "Accepted HTTPRoute"
-assert_route_accepted_message grpcroute grpc-backend-a-route grpc-backend-a X_GRPCROUTE_ACCEPTED_MSG
+# cilium/cilium#43881 — GRPCRoute Accepted message
+assert_route_accepted_message GRPCRoute grpc-backend-a-route grpc-backend-a
 
-assert_route_accepted_message grpcroute grpc-backend-b-route grpc-backend-b X_GRPCROUTE_ACCEPTED_MSG
+assert_route_accepted_message GRPCRoute grpc-backend-b-route grpc-backend-b

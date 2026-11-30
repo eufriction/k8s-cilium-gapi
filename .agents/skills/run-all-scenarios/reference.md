@@ -21,12 +21,6 @@ These values come from `mise.toml` and affect scenario verification timing:
 | `PRE_DELETE_SLEEP`          | `5`     | Sleep before deleting resources                                      |
 | `POST_DELETE_SLEEP`         | `0`     | Optional bounded fallback sleep after deletion gates                 |
 
-## Version profile example
+## Version profiles
 
-To test a specific release profile before starting the cluster:
-
-```sh
-cp versions/1.19.10.toml mise.local.toml
-```
-
-For local Cilium branch builds, use `versions/branch.toml`. It sets `CILIUM_VERSION=branch`, so branch runs do not match release-only skip lists.
+For released images, use the pins in the root [mise.toml](../../../mise.toml); no profile copy is needed. For local images, follow the [branch build workflow](../../../README.md#branch-builds).

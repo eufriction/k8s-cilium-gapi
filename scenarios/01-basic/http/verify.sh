@@ -29,6 +29,6 @@ assert_http "http://localhost:${PORT_80}/headers" 200 \
   -H 'Host: backend-b.example.test'
 
 # cilium/cilium#43881 — Accepted message
-assert_route_accepted_message httproute backend-a-route backend-a X_HTTPROUTE_ACCEPTED_MSG
+assert_route_accepted_message HTTPRoute backend-a-route backend-a
 
-assert_route_accepted_message httproute backend-b-route backend-b X_HTTPROUTE_ACCEPTED_MSG
+assert_route_accepted_message HTTPRoute backend-b-route backend-b

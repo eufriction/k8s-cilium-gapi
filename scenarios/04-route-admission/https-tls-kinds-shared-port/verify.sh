@@ -72,4 +72,4 @@ curl -fsS --resolve "mtls-b.example.test:${PORT_443}:127.0.0.1" \
 echo "PASS: TLS passthrough — mtls-b.example.test mTLS on port 443"
 
 # --- Status message checks ---
-assert_route_accepted_message tlsroute backend-b-mtls-route backend-b X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-b-mtls-route backend-b

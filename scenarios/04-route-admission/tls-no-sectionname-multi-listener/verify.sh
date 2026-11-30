@@ -62,4 +62,4 @@ else
 fi
 
 # --- Status message check ---
-assert_route_accepted_message tlsroute backend-b-mtls-route backend-b X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-b-mtls-route backend-b

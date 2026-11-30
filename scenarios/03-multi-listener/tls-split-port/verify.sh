@@ -65,6 +65,6 @@ if curl -fsS --resolve "mtls-b.example.test:${PORT_50051}:127.0.0.1" \
 fi
 echo "PASS: backend-b rejects missing client cert"
 
-assert_route_accepted_message tlsroute backend-a-mtls-route backend-a X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-a-mtls-route backend-a
 
-assert_route_accepted_message tlsroute backend-b-mtls-route backend-b X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-b-mtls-route backend-b

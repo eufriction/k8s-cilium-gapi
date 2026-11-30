@@ -43,7 +43,7 @@ check() {
   printf 'PASS: %s\n' "$name"
 }
 
-export CILIUM_VERSION=branch SCENARIO_SKIP_VERSIONS='1.19.10 1.20.4'
+export CILIUM_VERSION=branch SCENARIO_SKIP_VERSIONS='1.20.0 1.20.4'
 export MOCK_APPLY_STATUS=0 MOCK_TASK_STATUS=0
 check success 0 PASS
 grep -Fx 'run :verify --delete' "$MOCK_CALLS" >/dev/null

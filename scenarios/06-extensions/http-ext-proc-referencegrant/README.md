@@ -1,4 +1,4 @@
-# `http-ext-proc-referencegrant`: ext_proc dependency reconciliation
+# Reconciling cross-namespace `ext_proc` dependencies
 
 The route references a Coraza WAF filter in `backend-a`. The filter's processor
 Service is in `gateway-system`, so the filter needs a `ReferenceGrant` there.
@@ -20,7 +20,7 @@ and generation must not change. The verifier restores pending edits on failure.
 Run this scenario sequentially in the disposable Kind cluster; it patches its
 deployed fixture.
 
-Requires a branch build with `gatewayAPI.enableExtensionRefFilters=true`.
+Requires `CiliumEnvoyExtProcFilter` support and `gatewayAPI.enableExtensionRefFilters=true`.
 
 ```sh
 mise run //scenarios/06-extensions/http-ext-proc-referencegrant:start --delete

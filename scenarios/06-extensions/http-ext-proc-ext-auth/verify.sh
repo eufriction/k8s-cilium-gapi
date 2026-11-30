@@ -3,12 +3,12 @@ set -euo pipefail
 REPO_ROOT="$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")}/../../.." && pwd)"
 source "${REPO_ROOT}/lib/verify-helpers.sh"
 
-skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "ext_proc ExtensionRef requires branch build"
+skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "requires ext_proc ExtensionRef support"
 
 # Fast-fail if CiliumEnvoyExtProcFilter CRD is absent — without it the
 # per-route ext_proc config is never generated and both filters cannot coexist.
 require_crd ciliumenvoyextprocfilters.cilium.io \
-  "run against a branch build with ext_proc support"
+  "use a Cilium build that supports ext_proc and set gatewayAPI.enableExtensionRefFilters=true"
 
 gateway_ports ext-proc-ext-auth-gateway gateway-system 80
 

@@ -3,7 +3,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")}/../../.." && pwd)"
 source "${REPO_ROOT}/lib/verify-helpers.sh"
 
-skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "HTTPRoute ExternalAuth requires branch build"
+skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "requires HTTPRoute ExternalAuth support"
 gateway_ports ext-auth-missing-backend-gateway gateway-system 80
 
 HOST=ext-auth-missing-backend.example.test

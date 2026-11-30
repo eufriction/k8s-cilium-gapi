@@ -11,21 +11,15 @@ BACKEND_GRPC_VERSION = "0.1.1"
 CORAZA_WAF_EXTPROC_VERSION = "0.1.0"
 EXTERNAL_AUTHZ_VERSION = "0.1.0"
 ROUTE_MUTATOR_EXTPROC_VERSION = "0.1.0"
-CILIUM_VERSION = "1.19.10"
+CILIUM_VERSION = "1.20.4"
 CILIUM_CHART_DIR = ""
 CILIUM_AGENT_IMAGE = ""
 CILIUM_OPERATOR_IMAGE = ""
 CLOUD_PROVIDER_KIND_VERSION = "0.12.0"
 CERT_MANAGER_VERSION = "1.20.2"
-GATEWAY_API_VERSION = "1.4.1"
+GATEWAY_API_VERSION = "1.6.3"
 KYVERNO_CHART_VERSION = "3.7.1"
 KIND_CLUSTER_NAME = "k8s-cilium-gapi"
-# Version-conditional vars (X_ prefix). Defaults match the 1.19.10 profile.
-# Override by copying a versions/*.toml to mise.local.toml.
-X_HTTPROUTE_ACCEPTED_MSG = "Accepted HTTPRoute"
-X_GRPCROUTE_ACCEPTED_MSG = "Accepted GRPCRoute"
-X_TLSROUTE_ACCEPTED_MSG = "Accepted TLSRoute"
-X_TLSROUTE_API_VERSION = "v1alpha2"
 SCENARIO_SKIP_VERSIONS = ""
 POD_READY_TIMEOUT = "10"
 MTLS_POD_READY_TIMEOUT = "60"
@@ -95,26 +89,6 @@ if [ "${FIXTURE_DEPLOYED:-}" = "true" ] && [ -d gateway ]; then
   kubectl kustomize gateway/ --load-restrictor=LoadRestrictionsNone | kubectl apply -f -
 else
   kubectl kustomize . --load-restrictor=LoadRestrictionsNone | kubectl apply -f -
-fi
-mise run :verify{% if usage.delete %} --delete{% endif %}
-"""
-
-[task_templates."scenario:start:tlsroute"]
-usage = '''
-flag "-v --verbose" env="VERBOSE" help="Enable verbose output for image pulls and builds"
-flag "-d --delete" env="DELETE" help="Delete scenario resources after verify"
-'''
-run = """
-source "{{config_root}}/../../../lib/scenario-result.sh" "{{config_root}}"
-KUSTOMIZE_DIR="."
-if [ "${FIXTURE_DEPLOYED:-}" = "true" ] && [ -d gateway ]; then
-  KUSTOMIZE_DIR="gateway"
-fi
-if [ "${X_TLSROUTE_API_VERSION:-v1alpha2}" = "v1" ]; then
-  echo "--- TLSRoute apiVersion override: v1alpha2 -> v1 ---"
-  kubectl kustomize "$KUSTOMIZE_DIR" --load-restrictor=LoadRestrictionsNone | sed 's|gateway.networking.k8s.io/v1alpha2|gateway.networking.k8s.io/v1|g' | kubectl apply -f -
-else
-  kubectl kustomize "$KUSTOMIZE_DIR" --load-restrictor=LoadRestrictionsNone | kubectl apply -f -
 fi
 mise run :verify{% if usage.delete %} --delete{% endif %}
 """

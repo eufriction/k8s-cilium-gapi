@@ -15,7 +15,7 @@ The verifier checks that:
   a WAF marker. The source Service has no selector, so the probe cannot bypass
   GAMMA by falling back to a pod selected by the Service.
 
-This scenario requires a Cilium branch build with
+This scenario requires `CiliumEnvoyExtProcFilter` support and
 `gatewayAPI.enableExtensionRefFilters=true`. It uses its own namespace and
 workloads in both standalone and shared-fixture runs.
 

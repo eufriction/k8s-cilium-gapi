@@ -52,4 +52,4 @@ assert_tls_isolation "https://api.example.test:${PORT_9443}/headers" \
   -k --resolve "api.example.test:${PORT_9443}:127.0.0.1"
 
 # --- Status message checks ---
-assert_route_accepted_message tlsroute backend-b-tls-route backend-b X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-b-tls-route backend-b

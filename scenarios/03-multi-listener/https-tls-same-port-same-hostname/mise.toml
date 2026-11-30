@@ -1,5 +1,5 @@
 [tasks.start]
-extends = "scenario:start:tlsroute"
+extends = "scenario:start"
 description = "Deploy the HTTPS + TLS passthrough same-port same-hostname rejection scenario"
 depends = [
   "//:kind:load:apps{% if usage.verbose %} --verbose{% endif %}",

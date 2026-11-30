@@ -5,9 +5,9 @@ source "${REPO_ROOT}/lib/verify-helpers.sh"
 # shellcheck source=lib/envoy-metrics.sh
 source "${REPO_ROOT}/lib/envoy-metrics.sh"
 
-skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "ext_proc ExtensionRef requires branch build"
+skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "requires ext_proc ExtensionRef support"
 require_crd ciliumenvoyextprocfilters.cilium.io \
-  "run against a branch build with ext_proc support"
+  "use a Cilium build that supports ext_proc and set gatewayAPI.enableExtensionRefFilters=true"
 gateway_ports https-waf-gateway gateway-system 443
 
 HOST=app.example.test

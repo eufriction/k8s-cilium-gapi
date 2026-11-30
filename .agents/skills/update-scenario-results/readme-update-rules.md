@@ -4,7 +4,7 @@ Update these sections together so `README.md` stays internally consistent.
 
 ## 1. Scenario table
 
-- Mark stable scenario outcomes as `✅ Pass`.
+- Record release results under the Cilium version actually tested. Add a column for a new release; never use its results or a branch run to fill an older column.
 - Use precise notes for branch-only passes or known failures.
 - If a formerly failing scenario now passes on the latest branch build, update the status.
 

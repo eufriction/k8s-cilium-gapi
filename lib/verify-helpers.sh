@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify-helpers.sh — version-conditional helpers for scenario verify scripts
+# Shared waits and assertions for scenario verify scripts.
 #
 # Source this file at the top of verify.sh (after setting REPO_ROOT):
 #   source "${REPO_ROOT}/lib/verify-helpers.sh"
@@ -285,25 +285,20 @@ assert_cec_ext_proc_order() {
   echo "PASS: ${cec_name} ext_proc order is $(printf '%s ' "$@")"
 }
 
-# assert_route_accepted_message <kind> <name> <namespace> <expected_message_env_var>
+# assert_route_accepted_message <Kind> <name> <namespace>
 #
-# For single-parent routes only. An unset or empty expectation skips the
-# comparison, but a failed route lookup still fails the check.
+# For single-parent routes only. Pass the canonical kind (e.g. GRPCRoute).
 assert_route_accepted_message() {
-  local kind="$1" resource="$2" ns="$3" var_name="$4"
-  local expected="${!var_name:-}" actual
+  local kind="$1" resource="$2" ns="$3"
+  local expected="Accepted $kind" actual
   actual=$(kubectl get "$kind/$resource" -n "$ns" \
     -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}') || return $?
 
-  if [ -z "$expected" ]; then
-    echo "SKIP: ${resource} message check — ${var_name} not set"
-    return 0
-  fi
   if [ "$actual" = "$expected" ]; then
     echo "PASS: ${resource} Accepted message = '${actual}'"
     return 0
   fi
-  echo "FAIL: ${resource} message='${actual}' (expected '${expected}' from ${var_name})" >&2
+  echo "FAIL: ${resource} message='${actual}' (expected '${expected}')" >&2
   return 1
 }
 

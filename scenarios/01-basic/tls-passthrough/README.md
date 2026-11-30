@@ -1,4 +1,4 @@
-# tls-passthrough — Multi-namespace mTLS with TLS passthrough
+# Multi-namespace mTLS with TLS passthrough
 
 This scenario tests TLSRoute passthrough with per-namespace mTLS enforcement.
 A single Gateway listener on port 9443 performs TLS passthrough (SNI-based
@@ -35,7 +35,7 @@ What `verify.sh` checks:
 6. `mtls-b.example.test:9443` accepts the correct (backend-b) client certificate
 7. `mtls-a.example.test:9443` rejects requests with no client certificate (proves mTLS enforcement)
 8. `mtls-b.example.test:9443` rejects backend-a's client certificate (proves cross-namespace CA isolation)
-9. TLSRoute Accepted status message is correct for both routes
+9. Both TLSRoutes report `Accepted TLSRoute`
 
 ## Run
 

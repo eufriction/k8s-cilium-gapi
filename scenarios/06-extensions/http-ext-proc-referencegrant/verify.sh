@@ -3,14 +3,14 @@ set -euo pipefail
 REPO_ROOT="$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")}/../../.." && pwd)"
 source "${REPO_ROOT}/lib/verify-helpers.sh"
 
-skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "ext_proc ExtensionRef requires branch build"
+skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "requires ext_proc ExtensionRef support"
 
 kube_context="kind-${KIND_CLUSTER_NAME:-k8s-cilium-gapi}"
 kubectl() {
   command kubectl --context "$kube_context" "$@"
 }
 require_crd ciliumenvoyextprocfilters.cilium.io \
-  "run this scenario against a branch build with ext_proc support"
+  "use a Cilium build that supports ext_proc and set gatewayAPI.enableExtensionRefFilters=true"
 grant=referencegrant/allow-backend-a-ext-proc-filter-to-other-service
 processor=coraza-waf-extproc
 processor_port=4317

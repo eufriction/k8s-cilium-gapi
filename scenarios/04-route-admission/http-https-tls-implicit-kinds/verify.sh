@@ -87,6 +87,6 @@ retry_until 10 curl -fsS --resolve "mtls.example.test:${PORT_443}:127.0.0.1" \
 echo "PASS: TLS passthrough — mtls.example.test mTLS on port 443"
 
 # --- Status message assertions ---
-assert_route_accepted_message httproute backend-a-app-route gateway-system X_HTTPROUTE_ACCEPTED_MSG
+assert_route_accepted_message HTTPRoute backend-a-app-route gateway-system
 
-assert_route_accepted_message tlsroute backend-b-mtls-route gateway-system X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-b-mtls-route gateway-system

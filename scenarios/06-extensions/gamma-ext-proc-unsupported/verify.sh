@@ -3,9 +3,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")}/../../.." && pwd)"
 source "${REPO_ROOT}/lib/verify-helpers.sh"
 
-skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "the mixed-parent ext_proc scenario requires a branch build"
+skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "requires ext_proc ExtensionRef support on Gateway parents"
 require_crd ciliumenvoyextprocfilters.cilium.io \
-  "run against a branch build with ext_proc support"
+  "use a Cilium build that supports ext_proc and set gatewayAPI.enableExtensionRefFilters=true"
 
 namespace=ext-proc-gamma
 gateway=mixed-ext-proc-gateway

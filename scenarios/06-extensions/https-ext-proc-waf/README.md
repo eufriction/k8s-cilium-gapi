@@ -42,9 +42,8 @@ What `verify.sh` checks:
 
 ## Prerequisites
 
-This scenario requires Cilium built from the `feat/httproute-extension-ref`
-branch, or a release that includes `CiliumEnvoyExtProcFilter` support. The Helm
-value `gatewayAPI.enableExtensionRefFilters=true` must be set.
+Use a Cilium build with
+`CiliumEnvoyExtProcFilter` support and `gatewayAPI.enableExtensionRefFilters=true`.
 
 This scenario also requires cert-manager; the scenario `start` task installs it
 via `//:cert-manager:install`.

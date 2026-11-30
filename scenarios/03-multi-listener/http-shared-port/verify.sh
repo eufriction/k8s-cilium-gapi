@@ -29,16 +29,6 @@ echo "PASS: api-a HTTP"
 assert_http "http://localhost:${PORT_80}/headers" 200 -H 'Host: api-b.example.test'
 echo "PASS: api-b HTTP"
 
-msg=$(kubectl get httproute/backend-a-route -n backend-a -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-[ "$msg" = "Accepted HTTPRoute" ] || {
-  echo "FAIL: backend-a-route message='$msg'" >&2
-  exit 1
-}
-echo "PASS: backend-a-route Accepted message = '$msg'"
+assert_route_accepted_message HTTPRoute backend-a-route backend-a
 
-msg=$(kubectl get httproute/backend-b-route -n backend-b -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].message}')
-[ "$msg" = "Accepted HTTPRoute" ] || {
-  echo "FAIL: backend-b-route message='$msg'" >&2
-  exit 1
-}
-echo "PASS: backend-b-route Accepted message = '$msg'"
+assert_route_accepted_message HTTPRoute backend-b-route backend-b

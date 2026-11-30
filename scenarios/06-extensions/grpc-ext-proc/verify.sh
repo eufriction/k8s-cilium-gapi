@@ -5,9 +5,9 @@ source "${REPO_ROOT}/lib/verify-helpers.sh"
 # shellcheck source=lib/envoy-metrics.sh
 source "${REPO_ROOT}/lib/envoy-metrics.sh"
 
-skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "ext_proc ExtensionRef requires branch build"
+skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "requires ext_proc ExtensionRef support"
 require_crd ciliumenvoyextprocfilters.cilium.io \
-  "run against a branch build with ext_proc support"
+  "use a Cilium build that supports ext_proc and set gatewayAPI.enableExtensionRefFilters=true"
 gateway_ports grpc-ext-proc-gateway gateway-system 443
 
 HOST=grpc-ext-proc.example.test
@@ -86,4 +86,4 @@ if [ -z "$after_metric" ] || [ "$after_metric" -le "$baseline_metric" ]; then
 fi
 
 # cilium/cilium#43881 — GRPCRoute Accepted message
-assert_route_accepted_message grpcroute grpc-ext-proc-route grpc-backend-a X_GRPCROUTE_ACCEPTED_MSG
+assert_route_accepted_message GRPCRoute grpc-ext-proc-route grpc-backend-a

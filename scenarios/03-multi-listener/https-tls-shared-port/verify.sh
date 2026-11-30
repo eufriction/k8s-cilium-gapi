@@ -50,5 +50,5 @@ retry_until 10 curl -fsS --resolve "mtls-b.example.test:${PORT_443}:127.0.0.1" \
 echo "PASS: TLS passthrough — mtls-b.example.test mTLS on port 443"
 
 # --- Status message checks ---
-# cilium/cilium#43881 — pre-1.19.6 releases report "Accepted HTTPRoute"
-assert_route_accepted_message tlsroute backend-b-mtls-route backend-b X_TLSROUTE_ACCEPTED_MSG
+# cilium/cilium#43881 — TLSRoute Accepted message
+assert_route_accepted_message TLSRoute backend-b-mtls-route backend-b

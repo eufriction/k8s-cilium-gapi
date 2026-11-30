@@ -62,4 +62,4 @@ assert_listener_status kind-restricted-https-tls-split-port-gateway gateway-syst
 assert_listener_status kind-restricted-https-tls-split-port-gateway gateway-system tls 1 TLSRoute
 
 # --- Status message checks ---
-assert_route_accepted_message tlsroute backend-b-tls-route backend-b X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-b-tls-route backend-b

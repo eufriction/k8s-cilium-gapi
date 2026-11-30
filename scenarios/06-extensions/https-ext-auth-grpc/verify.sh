@@ -3,7 +3,6 @@ set -euo pipefail
 REPO_ROOT="$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")}/../../.." && pwd)"
 source "${REPO_ROOT}/lib/verify-helpers.sh"
 
-skip_on_versions "${SCENARIO_SKIP_VERSIONS:-}" "HTTPRoute gRPC ExternalAuth requires branch build"
 gateway_ports ext-auth-grpc-gateway gateway-system 443
 
 HOST=ext-auth-grpc.example.test

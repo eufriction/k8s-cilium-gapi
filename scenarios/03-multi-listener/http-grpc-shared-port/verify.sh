@@ -46,6 +46,6 @@ assert_http "https://backend-b.example.test:${PORT_443}/headers" 200 -k --resolv
 echo "PASS: HTTPS backend-b on port 443"
 
 # cilium/cilium#43881 — GRPCRoute Accepted message
-assert_route_accepted_message grpcroute backend-a-grpc-route backend-a X_GRPCROUTE_ACCEPTED_MSG
+assert_route_accepted_message GRPCRoute backend-a-grpc-route backend-a
 
-assert_route_accepted_message grpcroute backend-b-grpc-route backend-b X_GRPCROUTE_ACCEPTED_MSG
+assert_route_accepted_message GRPCRoute backend-b-grpc-route backend-b

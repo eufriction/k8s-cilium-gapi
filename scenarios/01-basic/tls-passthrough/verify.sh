@@ -62,7 +62,7 @@ if curl -fsS --resolve "mtls-b.example.test:${PORT_9443}:127.0.0.1" \
 fi
 echo "PASS: backend-b rejects cross-namespace client cert"
 
-# cilium/cilium#43881 — pre-1.19.6 releases report "Accepted HTTPRoute"
-assert_route_accepted_message tlsroute backend-a-mtls-route backend-a X_TLSROUTE_ACCEPTED_MSG
+# cilium/cilium#43881 — TLSRoute Accepted message
+assert_route_accepted_message TLSRoute backend-a-mtls-route backend-a
 
-assert_route_accepted_message tlsroute backend-b-mtls-route backend-b X_TLSROUTE_ACCEPTED_MSG
+assert_route_accepted_message TLSRoute backend-b-mtls-route backend-b
